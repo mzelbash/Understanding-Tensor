@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Tensors - Week 2 | SEAS 8525</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+<style>
+:root{
+  --bg:#F5F7FA;--card:#FFFFFF;--navy:#1A3A5C;--blue:#0077B6;
+  --blue-lt:#E8F4FD;--teal:#00838F;--teal-lt:#E0F7FA;
+  --green:#00695C;--green-lt:#E0F2F1;--text:#1A2A3A;--text-s:#546E7A;
+  --red:#C62828;--red-lt:#FFEBEE;--amber:#FF6F00;--amber-lt:#FFF3E0;
+  --purple:#6A1B9A;--purple-lt:#F3E5F5;
+  --border:#CFD8DC;--shadow:0 2px 10px rgba(0,0,0,.1);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',sans-serif;}
+header{background:var(--navy);padding:18px 32px;}
+header h1{font-size:1.5rem;color:#fff;}
+header p{font-size:.9rem;color:#90B8D8;margin-top:4px;}
+.badge{background:var(--blue);color:#fff;font-size:.78rem;font-weight:700;padding:2px 10px;border-radius:4px;margin-left:10px;}
+main{max-width:1200px;margin:0 auto;padding:24px;}
+.section{background:var(--card);border-radius:12px;box-shadow:var(--shadow);padding:24px;margin-bottom:28px;}
+.section-header{display:flex;align-items:center;gap:12px;margin-bottom:18px;}
+.section-num{background:var(--navy);color:#fff;font-size:.85rem;font-weight:700;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.section-title{font-size:1.15rem;font-weight:700;color:var(--navy);}
+code{background:var(--bg);border:1px solid var(--border);padding:1px 5px;border-radius:4px;font-family:'Courier New',monospace;font-size:.87em;color:var(--navy);}
+
+/* ===== SECTION 1: Rank Ladder ===== */
+.rank-ladder{display:flex;align-items:flex-end;gap:0;justify-content:center;flex-wrap:wrap;gap:8px;}
+.rank-card{background:var(--bg);border-radius:10px;padding:14px 18px;text-align:center;border:2px solid var(--border);transition:transform .2s,box-shadow .2s;cursor:default;min-width:140px;}
+.rank-card:hover{transform:translateY(-4px);box-shadow:0 6px 20px rgba(0,0,0,.15);}
+.rank-card .rank-label{font-size:.8rem;font-weight:700;margin-bottom:8px;text-transform:uppercase;letter-spacing:.05em;}
+.rank-card .rank-visual{margin:10px auto;display:flex;align-items:center;justify-content:center;}
+.rank-card .rank-name{font-size:1rem;font-weight:700;margin-top:8px;}
+.rank-card .rank-shape{font-size:.82rem;color:var(--text-s);margin-top:3px;}
+.rank-card .rank-example{font-size:.78rem;color:var(--text-s);margin-top:5px;font-style:italic;}
+.rank-arrow{font-size:1.6rem;color:var(--border);align-self:center;margin:0 -4px;}
+
+/* Scalar */
+.vis-scalar{width:28px;height:28px;background:#0077B6;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:.9rem;}
+/* Vector */
+.vis-vector{display:flex;flex-direction:column;gap:2px;}
+.vis-vector div{width:28px;height:12px;background:#0077B6;border-radius:2px;opacity:.85;}
+.vis-vector div:nth-child(2){opacity:.65;}
+.vis-vector div:nth-child(3){opacity:.45;}
+.vis-vector div:nth-child(4){opacity:.3;}
+/* Matrix */
+.vis-matrix{display:grid;grid-template-columns:repeat(4,13px);gap:2px;}
+.vis-matrix div{width:13px;height:13px;border-radius:2px;}
+/* Tensor 3D */
+.vis-3d{position:relative;width:64px;height:56px;}
+.vis-3d .layer{position:absolute;border-radius:3px;}
+/* Tensor 4D */
+.vis-4d{display:flex;gap:3px;align-items:flex-end;}
+.vis-4d .batch-item{display:grid;grid-template-columns:repeat(3,8px);gap:1px;}
+.vis-4d .batch-item div{width:8px;height:8px;border-radius:1px;}
+
+/* ===== SECTION 2: Rank Explorer ===== */
+.tab-row{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap;}
+.tab-btn{padding:8px 20px;border-radius:6px;font-size:.9rem;font-weight:600;cursor:pointer;border:2px solid var(--blue);color:var(--blue);background:transparent;transition:all .2s;}
+.tab-btn.active{background:var(--blue);color:#fff;}
+.tab-content{display:none;}
+.tab-content.active{display:block;}
+.explorer-layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;}
+.explorer-visual-box{background:var(--bg);border-radius:10px;padding:20px;min-height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;}
+.explorer-info{display:flex;flex-direction:column;gap:12px;}
+.info-row{background:var(--bg);border-radius:8px;padding:12px 14px;}
+.info-row .lbl{font-size:.78rem;font-weight:700;color:var(--text-s);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px;}
+.info-row .val{font-size:.95rem;color:var(--text);}
+.analogy-box{background:var(--amber-lt);border-left:4px solid var(--amber);border-radius:0 8px 8px 0;padding:12px 14px;}
+.analogy-box .lbl{font-size:.78rem;font-weight:700;color:var(--amber);margin-bottom:4px;text-transform:uppercase;}
+.analogy-box p{font-size:.9rem;color:var(--text);line-height:1.6;}
+
+/* ===== SECTION 3: Shape Calculator ===== */
+.calc-layout{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;}
+.dim-sliders{display:flex;flex-direction:column;gap:14px;}
+.dim-row{display:grid;grid-template-columns:90px 1fr 48px;gap:10px;align-items:center;}
+.dim-row label{font-size:.9rem;font-weight:600;color:var(--navy);}
+.dim-row input[type=range]{width:100%;accent-color:var(--blue);}
+.dim-row .dim-val{font-size:.9rem;font-weight:700;color:var(--blue);text-align:right;}
+.rank-select-row{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+.rank-select-row label{font-size:.9rem;font-weight:600;color:var(--navy);}
+.rank-select-row select{padding:5px 10px;border-radius:6px;border:1.5px solid var(--border);font-size:.9rem;color:var(--text);}
+.calc-result{background:var(--navy);color:#fff;border-radius:10px;padding:20px;}
+.calc-result .result-title{font-size:.85rem;text-transform:uppercase;letter-spacing:.05em;color:#90B8D8;margin-bottom:10px;}
+.calc-result .shape-notation{font-size:1.4rem;font-weight:700;margin-bottom:14px;word-break:break-all;}
+.calc-result .stat-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.1);font-size:.9rem;}
+.calc-result .stat-row:last-child{border-bottom:none;}
+.calc-result .stat-lbl{color:#90B8D8;}
+.calc-result .stat-val{font-weight:700;}
+.memory-bar-wrap{margin-top:14px;}
+.memory-bar-lbl{font-size:.78rem;color:#90B8D8;margin-bottom:5px;}
+.memory-bar-bg{background:rgba(255,255,255,.15);border-radius:4px;height:8px;overflow:hidden;}
+.memory-bar-fill{background:var(--teal);height:100%;border-radius:4px;transition:width .4s;}
+.dim-inactive{opacity:.35;pointer-events:none;}
+
+/* ===== SECTION 4: Real-world Gallery ===== */
+.gallery-tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;}
+.gal-btn{padding:8px 18px;border-radius:6px;font-size:.88rem;font-weight:600;cursor:pointer;border:2px solid;transition:all .2s;}
+.gal-btn.img{border-color:var(--blue);color:var(--blue);background:transparent;}
+.gal-btn.img.active{background:var(--blue);color:#fff;}
+.gal-btn.txt{border-color:var(--green);color:var(--green);background:transparent;}
+.gal-btn.txt.active{background:var(--green);color:#fff;}
+.gal-btn.aud{border-color:var(--amber);color:var(--amber);background:transparent;}
+.gal-btn.aud.active{background:var(--amber);color:#fff;}
+.gal-btn.vid{border-color:var(--purple);color:var(--purple);background:transparent;}
+.gal-btn.vid.active{background:var(--purple);color:#fff;}
+.gallery-content{display:none;}
+.gallery-content.active{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;}
+.gallery-visual{background:var(--bg);border-radius:10px;padding:20px;display:flex;align-items:center;justify-content:center;min-height:180px;}
+.gallery-info{display:flex;flex-direction:column;gap:10px;}
+.gallery-info h3{font-size:1rem;font-weight:700;color:var(--navy);}
+.gallery-info p{font-size:.9rem;color:var(--text-s);line-height:1.6;}
+.tag-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;}
+.tag{font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:12px;}
+
+/* ===== SECTION 5: Index & Slice ===== */
+.index-layout{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:start;}
+.matrix-grid-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;}
+.matrix-col-labels{display:flex;gap:4px;margin-left:28px;}
+.matrix-col-labels span{width:44px;text-align:center;font-size:.75rem;font-weight:700;color:var(--text-s);}
+.matrix-row{display:flex;gap:4px;align-items:center;}
+.matrix-row-lbl{width:24px;font-size:.75rem;font-weight:700;color:var(--text-s);text-align:right;padding-right:4px;}
+.matrix-cell{width:44px;height:40px;border-radius:6px;border:2px solid var(--border);background:var(--bg);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:.82rem;font-weight:600;transition:all .18s;user-select:none;}
+.matrix-cell:hover{border-color:var(--blue);background:var(--blue-lt);}
+.matrix-cell.selected{background:var(--blue);color:#fff;border-color:var(--blue);}
+.matrix-cell.row-hl{background:var(--blue-lt);border-color:var(--blue);}
+.matrix-cell.col-hl{background:var(--teal-lt);border-color:var(--teal);}
+.index-controls{display:flex;flex-direction:column;gap:14px;}
+.mode-row{display:flex;gap:8px;flex-wrap:wrap;}
+.mode-btn{padding:6px 14px;border-radius:6px;font-size:.85rem;font-weight:600;cursor:pointer;border:2px solid var(--border);background:var(--bg);color:var(--text-s);transition:all .2s;}
+.mode-btn.active{background:var(--navy);color:#fff;border-color:var(--navy);}
+.index-result{background:var(--bg);border-radius:8px;padding:14px;min-height:80px;}
+.index-result .lbl{font-size:.78rem;font-weight:700;color:var(--text-s);text-transform:uppercase;margin-bottom:8px;}
+.slice-guide{font-size:.88rem;color:var(--text-s);line-height:1.65;}
+
+/* ===== SECTION 6: Deep Learning Pipeline ===== */
+.pipeline{display:flex;align-items:center;gap:0;flex-wrap:wrap;justify-content:center;}
+.pipe-node{background:var(--bg);border-radius:10px;border:2px solid var(--border);padding:14px 16px;text-align:center;min-width:110px;transition:all .25s;cursor:pointer;}
+.pipe-node:hover,.pipe-node.lit{box-shadow:0 0 0 3px var(--blue);border-color:var(--blue);background:var(--blue-lt);}
+.pipe-node .node-label{font-size:.82rem;font-weight:700;color:var(--navy);}
+.pipe-node .node-shape{font-size:.75rem;color:var(--text-s);margin-top:4px;}
+.pipe-arrow{font-size:1.4rem;color:var(--border);padding:0 4px;}
+.pipe-op{background:var(--navy);color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:1rem;font-weight:700;flex-shrink:0;}
+.pipe-detail{background:var(--navy);color:#fff;border-radius:10px;padding:16px 20px;margin-top:16px;font-size:.9rem;line-height:1.7;display:none;}
+.pipe-detail.show{display:block;}
+.pipe-detail strong{color:#90D0F0;}
+
+footer{text-align:center;padding:18px;color:var(--text-s);font-size:.8rem;border-top:1px solid var(--border);margin-top:24px;}
+</style>
+</head>
+<body>
+<header>
+  <h1>Tensors: The Language of Deep Learning <span class="badge">Week 2 - Ch. 2</span></h1>
+  <p>SEAS 8525: Computer Vision and Generative AI - How data is represented and transformed inside neural networks</p>
+</header>
+<main>
+
+<!-- ===== SECTION 1: Rank Ladder ===== -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-num">1</div>
+    <div class="section-title">What is a Tensor? The Rank Ladder</div>
+  </div>
+  <p style="font-size:.93rem;color:var(--text-s);margin-bottom:18px;line-height:1.65;">
+    A <strong style="color:var(--navy)">tensor</strong> is a generalization of scalars, vectors, and matrices to any number of dimensions.
+    The <em>rank</em> (also called <em>order</em> or <em>ndim</em>) is the number of axes.
+    Deep learning frameworks like NumPy and PyTorch represent all data -- images, text, audio, batches -- as tensors.
+  </p>
+  <div class="rank-ladder">
+    <!-- Rank 0 -->
+    <div class="rank-card" style="border-color:#0077B6;">
+      <div class="rank-label" style="color:#0077B6;">Rank 0</div>
+      <div class="rank-visual"><div class="vis-scalar">3.7</div></div>
+      <div class="rank-name">Scalar</div>
+      <div class="rank-shape">shape = <code>()</code></div>
+      <div class="rank-example">A single pixel value, a loss value</div>
+    </div>
+    <div class="rank-arrow">&#x2192;</div>
+    <!-- Rank 1 -->
+    <div class="rank-card" style="border-color:#0099CC;">
+      <div class="rank-label" style="color:#0099CC;">Rank 1</div>
+      <div class="rank-visual">
+        <div class="vis-vector">
+          <div style="background:#0077B6;"></div>
+          <div style="background:#0099CC;"></div>
+          <div style="background:#33BBDD;"></div>
+          <div style="background:#80D5E8;"></div>
+        </div>
+      </div>
+      <div class="rank-name">Vector</div>
+      <div class="rank-shape">shape = <code>(n,)</code></div>
+      <div class="rank-example">Word embedding, feature vector</div>
+    </div>
+    <div class="rank-arrow">&#x2192;</div>
+    <!-- Rank 2 -->
+    <div class="rank-card" style="border-color:#00838F;">
+      <div class="rank-label" style="color:#00838F;">Rank 2</div>
+      <div class="rank-visual">
+        <div class="vis-matrix" id="ladder-matrix"></div>
+      </div>
+      <div class="rank-name">Matrix</div>
+      <div class="rank-shape">shape = <code>(rows, cols)</code></div>
+      <div class="rank-example">Grayscale image, weight matrix</div>
+    </div>
+    <div class="rank-arrow">&#x2192;</div>
+    <!-- Rank 3 -->
+    <div class="rank-card" style="border-color:#00695C;">
+      <div class="rank-label" style="color:#00695C;">Rank 3</div>
+      <div class="rank-visual">
+        <div class="vis-3d" id="ladder-3d"></div>
+      </div>
+      <div class="rank-name">3D Tensor</div>
+      <div class="rank-shape">shape = <code>(H, W, C)</code></div>
+      <div class="rank-example">RGB image, time series batch</div>
+    </div>
+    <div class="rank-arrow">&#x2192;</div>
+    <!-- Rank 4 -->
+    <div class="rank-card" style="border-color:#6A1B9A;">
+      <div class="rank-label" style="color:#6A1B9A;">Rank 4</div>
+      <div class="rank-visual">
+        <div class="vis-4d" id="ladder-4d"></div>
+      </div>
+      <div class="rank-name">4D Tensor</div>
+      <div class="rank-shape">shape = <code>(N, H, W, C)</code></div>
+      <div class="rank-example">Batch of RGB images (batch size N)</div>
+    </div>
+  </div>
+  <p style="font-size:.82rem;color:var(--text-s);text-align:center;margin-top:14px;">
+    The <strong>total number of elements</strong> in a tensor = product of all dimension sizes.
+    A <code>(32, 28, 28, 3)</code> image batch has $32 \times 28 \times 28 \times 3 = 75{,}264$ values.
+  </p>
+</div>
+
+<!-- ===== SECTION 2: Rank Explorer ===== -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-num">2</div>
+    <div class="section-title">Rank Explorer</div>
+  </div>
+  <div class="tab-row">
+    <button class="tab-btn active" onclick="setRankTab(0)">Rank 0 - Scalar</button>
+    <button class="tab-btn" onclick="setRankTab(1)">Rank 1 - Vector</button>
+    <button class="tab-btn" onclick="setRankTab(2)">Rank 2 - Matrix</button>
+    <button class="tab-btn" onclick="setRankTab(3)">Rank 3 - 3D</button>
+    <button class="tab-btn" onclick="setRankTab(4)">Rank 4 - 4D</button>
+  </div>
+
+  <!-- Rank 0 -->
+  <div class="tab-content active" id="rank-tab-0">
+    <div class="explorer-layout">
+      <div class="explorer-visual-box">
+        <svg width="160" height="120" viewBox="0 0 160 120">
+          <rect x="55" y="35" width="50" height="50" rx="8" fill="#0077B6" opacity=".15" stroke="#0077B6" stroke-width="2"/>
+          <text x="80" y="66" text-anchor="middle" font-size="22" font-weight="700" fill="#0077B6">3.14</text>
+          <text x="80" y="105" text-anchor="middle" font-size="11" fill="#546E7A">A single number</text>
+        </svg>
+        <div style="font-size:.82rem;color:var(--text-s);">$x = 3.14$</div>
+      </div>
+      <div class="explorer-info">
+        <div class="info-row"><div class="lbl">Shape</div><div class="val"><code>()</code> &mdash; empty tuple, zero axes</div></div>
+        <div class="info-row"><div class="lbl">Element count</div><div class="val">$1$</div></div>
+        <div class="info-row"><div class="lbl">NumPy / Keras</div><div class="val"><code>np.array(3.14)</code> &rarr; <code>ndim = 0</code></div></div>
+        <div class="info-row"><div class="lbl">Mathematical notation</div><div class="val">$x \in \mathbb{R}$</div></div>
+        <div class="analogy-box"><div class="lbl">Analogy</div><p>A single temperature reading: <em>"It is 72 degrees."</em> One number, no structure.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rank 1 -->
+  <div class="tab-content" id="rank-tab-1">
+    <div class="explorer-layout">
+      <div class="explorer-visual-box">
+        <svg width="200" height="160" id="vec-svg"></svg>
+        <div style="font-size:.82rem;color:var(--text-s);">$\mathbf{v} \in \mathbb{R}^n$</div>
+      </div>
+      <div class="explorer-info">
+        <div class="info-row"><div class="lbl">Shape</div><div class="val"><code>(n,)</code> &mdash; one axis of length $n$</div></div>
+        <div class="info-row"><div class="lbl">Element count</div><div class="val">$n$</div></div>
+        <div class="info-row"><div class="lbl">Indexing</div><div class="val"><code>v[i]</code> returns the $i$-th element</div></div>
+        <div class="info-row"><div class="lbl">Mathematical notation</div><div class="val">$\mathbf{v} = [v_0, v_1, \ldots, v_{n-1}]$</div></div>
+        <div class="analogy-box"><div class="lbl">Deep Learning Use</div><p>A <em>word embedding</em> of dimension 512: each word becomes a vector <code>(512,)</code> where each value captures a semantic feature.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rank 2 -->
+  <div class="tab-content" id="rank-tab-2">
+    <div class="explorer-layout">
+      <div class="explorer-visual-box">
+        <svg width="220" height="180" id="mat-svg"></svg>
+        <div style="font-size:.82rem;color:var(--text-s);">$W \in \mathbb{R}^{m \times n}$</div>
+      </div>
+      <div class="explorer-info">
+        <div class="info-row"><div class="lbl">Shape</div><div class="val"><code>(rows, cols)</code> &mdash; two axes</div></div>
+        <div class="info-row"><div class="lbl">Element count</div><div class="val">$\text{rows} \times \text{cols}$</div></div>
+        <div class="info-row"><div class="lbl">Indexing</div><div class="val"><code>M[i, j]</code> selects row $i$, column $j$</div></div>
+        <div class="info-row"><div class="lbl">Mathematical notation</div><div class="val">$W \in \mathbb{R}^{m \times n}$</div></div>
+        <div class="analogy-box"><div class="lbl">Deep Learning Use</div><p>A <em>dense layer weight matrix</em> <code>(input_dim, output_dim)</code>. Each column is a learned feature detector applied to the input vector.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rank 3 -->
+  <div class="tab-content" id="rank-tab-3">
+    <div class="explorer-layout">
+      <div class="explorer-visual-box">
+        <canvas id="rank3-canvas" width="200" height="160"></canvas>
+        <div style="font-size:.82rem;color:var(--text-s);">$T \in \mathbb{R}^{H \times W \times C}$</div>
+      </div>
+      <div class="explorer-info">
+        <div class="info-row"><div class="lbl">Shape</div><div class="val"><code>(H, W, C)</code> &mdash; height, width, channels</div></div>
+        <div class="info-row"><div class="lbl">Element count</div><div class="val">$H \times W \times C$</div></div>
+        <div class="info-row"><div class="lbl">Indexing</div><div class="val"><code>T[i, j, k]</code> &mdash; pixel row $i$, col $j$, channel $k$</div></div>
+        <div class="info-row"><div class="lbl">Image example</div><div class="val">$224 \times 224 \times 3 = 150{,}528$ values</div></div>
+        <div class="analogy-box"><div class="lbl">Deep Learning Use</div><p>An <em>RGB image</em>: 3 stacked grids (Red, Green, Blue channels). A grayscale image is <code>(H, W, 1)</code>. Feature maps from conv layers are <code>(H', W', F)</code> where $F$ is the number of filters.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rank 4 -->
+  <div class="tab-content" id="rank-tab-4">
+    <div class="explorer-layout">
+      <div class="explorer-visual-box">
+        <canvas id="rank4-canvas" width="220" height="160"></canvas>
+        <div style="font-size:.82rem;color:var(--text-s);">$\mathcal{T} \in \mathbb{R}^{N \times H \times W \times C}$</div>
+      </div>
+      <div class="explorer-info">
+        <div class="info-row"><div class="lbl">Shape</div><div class="val"><code>(N, H, W, C)</code> &mdash; batch x height x width x channels</div></div>
+        <div class="info-row"><div class="lbl">Element count</div><div class="val">$N \times H \times W \times C$</div></div>
+        <div class="info-row"><div class="lbl">Indexing</div><div class="val"><code>T[n, i, j, k]</code> &mdash; image $n$, pixel $(i,j)$, channel $k$</div></div>
+        <div class="info-row"><div class="lbl">Batch example</div><div class="val">$32 \times 28 \times 28 \times 3 = 75{,}264$ values</div></div>
+        <div class="analogy-box"><div class="lbl">Why Batches?</div><p>Neural networks process <em>many samples in parallel</em> for efficiency. The batch axis $N$ lets us vectorize operations across all samples simultaneously, which maps perfectly to GPU parallelism.</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SECTION 3: Shape Calculator ===== -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-num">3</div>
+    <div class="section-title">Shape and Memory Calculator</div>
+  </div>
+  <p style="font-size:.9rem;color:var(--text-s);margin-bottom:18px;">Adjust the dimensions to see how shape affects total elements and memory footprint.</p>
+  <div class="calc-layout">
+    <div>
+      <div class="rank-select-row">
+        <label>Rank:</label>
+        <select id="calc-rank" onchange="updateCalc()">
+          <option value="1">1 (Vector)</option>
+          <option value="2" selected>2 (Matrix)</option>
+          <option value="3">3 (3D Tensor)</option>
+          <option value="4">4 (4D Tensor)</option>
+        </select>
+      </div>
+      <div class="dim-sliders" id="dim-sliders">
+        <div class="dim-row" id="d0-row"><label id="d0-lbl">Dim 0</label><input type="range" id="d0" min="1" max="256" value="32" oninput="updateCalc()"><span class="dim-val" id="d0-v">32</span></div>
+        <div class="dim-row" id="d1-row"><label id="d1-lbl">Dim 1</label><input type="range" id="d1" min="1" max="256" value="28" oninput="updateCalc()"><span class="dim-val" id="d1-v">28</span></div>
+        <div class="dim-row dim-inactive" id="d2-row"><label id="d2-lbl">Dim 2</label><input type="range" id="d2" min="1" max="256" value="28" oninput="updateCalc()"><span class="dim-val" id="d2-v">28</span></div>
+        <div class="dim-row dim-inactive" id="d3-row"><label id="d3-lbl">Dim 3</label><input type="range" id="d3" min="1" max="32" value="3" oninput="updateCalc()"><span class="dim-val" id="d3-v">3</span></div>
+      </div>
+    </div>
+    <div class="calc-result" id="calc-result">
+      <div class="result-title">Tensor Summary</div>
+      <div class="shape-notation" id="calc-shape">(32, 28)</div>
+      <div class="stat-row"><span class="stat-lbl">Total elements</span><span class="stat-val" id="calc-elements">896</span></div>
+      <div class="stat-row"><span class="stat-lbl">Memory (float32)</span><span class="stat-val" id="calc-mem-f32">3.5 KB</span></div>
+      <div class="stat-row"><span class="stat-lbl">Memory (float16)</span><span class="stat-val" id="calc-mem-f16">1.75 KB</span></div>
+      <div class="stat-row"><span class="stat-lbl">Memory (int8)</span><span class="stat-val" id="calc-mem-i8">896 B</span></div>
+      <div class="memory-bar-wrap">
+        <div class="memory-bar-lbl">Memory scale (float32, max 1 GB)</div>
+        <div class="memory-bar-bg"><div class="memory-bar-fill" id="mem-bar" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SECTION 4: Real-world Gallery ===== -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-num">4</div>
+    <div class="section-title">Real-world Tensor Gallery</div>
+  </div>
+  <div class="gallery-tabs">
+    <button class="gal-btn img active" onclick="setGallery('img')">Image</button>
+    <button class="gal-btn txt" onclick="setGallery('txt')">Text / NLP</button>
+    <button class="gal-btn aud" onclick="setGallery('aud')">Audio</button>
+    <button class="gal-btn vid" onclick="setGallery('vid')">Video</button>
+  </div>
+
+  <!-- Image -->
+  <div class="gallery-content active" id="gal-img">
+    <div class="gallery-visual">
+      <svg width="180" height="160" viewBox="0 0 180 160">
+        <!-- R channel -->
+        <rect x="10" y="10" width="60" height="60" rx="4" fill="#FFCDD2" stroke="#C62828" stroke-width="2"/>
+        <text x="40" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="#C62828">R</text>
+        <text x="40" y="60" text-anchor="middle" font-size="9" fill="#C62828">H x W</text>
+        <!-- G channel -->
+        <rect x="30" y="30" width="60" height="60" rx="4" fill="#C8E6C9" stroke="#2E7D32" stroke-width="2"/>
+        <text x="60" y="65" text-anchor="middle" font-size="11" font-weight="700" fill="#2E7D32">G</text>
+        <text x="60" y="80" text-anchor="middle" font-size="9" fill="#2E7D32">H x W</text>
+        <!-- B channel -->
+        <rect x="50" y="50" width="60" height="60" rx="4" fill="#BBDEFB" stroke="#1565C0" stroke-width="2"/>
+        <text x="80" y="85" text-anchor="middle" font-size="11" font-weight="700" fill="#1565C0">B</text>
+        <text x="80" y="100" text-anchor="middle" font-size="9" fill="#1565C0">H x W</text>
+        <!-- Brace / label -->
+        <line x1="125" y1="50" x2="125" y2="110" stroke="#546E7A" stroke-width="1.5" stroke-dasharray="3,2"/>
+        <text x="155" y="85" text-anchor="middle" font-size="10" fill="#546E7A">C=3</text>
+        <text x="40" y="130" text-anchor="middle" font-size="10" fill="#546E7A">&#x2194; W</text>
+        <text x="5" y="80" font-size="10" fill="#546E7A">H</text>
+      </svg>
+    </div>
+    <div class="gallery-info">
+      <h3>Image Tensor</h3>
+      <p>A color image is stored as a 3D tensor with shape <strong>(H, W, C)</strong>. Each spatial location <code>[i, j]</code> holds $C$ channel values.</p>
+      <p>For a batch of $N$ images: shape becomes <strong>(N, H, W, C)</strong> in TensorFlow/Keras, or <strong>(N, C, H, W)</strong> in PyTorch.</p>
+      <div style="font-size:.9rem;margin-top:6px;">
+        $$T[i,\, j,\, :] = \begin{bmatrix} r_{ij} \\ g_{ij} \\ b_{ij} \end{bmatrix}$$
+      </div>
+      <div class="tag-row">
+        <span class="tag" style="background:#FFEBEE;color:#C62828;">Single: (H, W, 3)</span>
+        <span class="tag" style="background:#E8F4FD;color:#0077B6;">Batch: (N, H, W, 3)</span>
+        <span class="tag" style="background:#E0F2F1;color:#00695C;">Grayscale: (H, W, 1)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Text -->
+  <div class="gallery-content" id="gal-txt">
+    <div class="gallery-visual">
+      <svg width="220" height="160" viewBox="0 0 220 160">
+        <!-- tokens -->
+        <g id="tok-g"></g>
+      </svg>
+    </div>
+    <div class="gallery-info">
+      <h3>Text / Token Embedding Tensor</h3>
+      <p>A sentence of $L$ tokens, each embedded into $d$ dimensions, produces a matrix of shape <strong>(L, d)</strong>.</p>
+      <p>For a batch of $N$ sentences: shape is <strong>(N, L, d)</strong>. This is the input to Transformer models like BERT and GPT.</p>
+      <div style="font-size:.9rem;margin-top:6px;">
+        $$E \in \mathbb{R}^{L \times d},\quad E[t] = \text{embed}(\text{token}_t)$$
+      </div>
+      <div class="tag-row">
+        <span class="tag" style="background:#E0F2F1;color:#00695C;">Single: (L, d_model)</span>
+        <span class="tag" style="background:#E8F4FD;color:#0077B6;">Batch: (N, L, d_model)</span>
+        <span class="tag" style="background:#F3E5F5;color:#6A1B9A;">GPT-3: d=12288</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio -->
+  <div class="gallery-content" id="gal-aud">
+    <div class="gallery-visual">
+      <svg width="200" height="140" id="audio-svg"></svg>
+    </div>
+    <div class="gallery-info">
+      <h3>Audio Tensor</h3>
+      <p>Raw audio at 16 kHz mono: a 1D vector of shape <strong>(samples,)</strong> or <strong>(samples, 1)</strong>. One second = 16,000 samples.</p>
+      <p>Processed as a spectrogram (time x frequency), it becomes a 2D matrix: <strong>(time_steps, freq_bins)</strong>. Treated like an image by conv networks.</p>
+      <div style="font-size:.9rem;margin-top:6px;">
+        $$\text{Spectrogram} \in \mathbb{R}^{T \times F}$$
+      </div>
+      <div class="tag-row">
+        <span class="tag" style="background:#FFF3E0;color:#FF6F00;">Raw: (samples,)</span>
+        <span class="tag" style="background:#E0F2F1;color:#00695C;">Stereo: (samples, 2)</span>
+        <span class="tag" style="background:#E8F4FD;color:#0077B6;">Spectrogram: (T, F)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Video -->
+  <div class="gallery-content" id="gal-vid">
+    <div class="gallery-visual">
+      <svg width="210" height="160" viewBox="0 0 210 160">
+        <g id="vid-g"></g>
+      </svg>
+    </div>
+    <div class="gallery-info">
+      <h3>Video Tensor</h3>
+      <p>A video clip of $F$ frames, each an RGB image at $H \times W$: shape is <strong>(F, H, W, C)</strong>.</p>
+      <p>A batch of $N$ clips: <strong>(N, F, H, W, C)</strong> - a 5D tensor. Video transformers process the temporal axis alongside spatial axes.</p>
+      <div style="font-size:.9rem;margin-top:6px;">
+        $$V \in \mathbb{R}^{F \times H \times W \times C}$$
+      </div>
+      <div class="tag-row">
+        <span class="tag" style="background:#F3E5F5;color:#6A1B9A;">Clip: (F, H, W, C)</span>
+        <span class="tag" style="background:#E8F4FD;color:#0077B6;">Batch: (N, F, H, W, C)</span>
+        <span class="tag" style="background:#FFF3E0;color:#FF6F00;">5D tensor!</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SECTION 5: Index & Slice ===== -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-num">5</div>
+    <div class="section-title">Indexing and Slicing</div>
+  </div>
+  <p style="font-size:.9rem;color:var(--text-s);margin-bottom:16px;">
+    Click a cell to index it, or select a row/column mode to see slice notation. Mastering tensor indexing is essential for data manipulation.
+  </p>
+  <div class="index-layout">
+    <div class="matrix-grid-wrap">
+      <div class="matrix-col-labels" id="col-labels"></div>
+      <div id="matrix-rows"></div>
+    </div>
+    <div class="index-controls">
+      <div>
+        <div style="font-size:.82rem;font-weight:700;color:var(--text-s);text-transform:uppercase;margin-bottom:8px;">Mode</div>
+        <div class="mode-row">
+          <button class="mode-btn active" id="mode-element" onclick="setIndexMode('element')">Element</button>
+          <button class="mode-btn" id="mode-row" onclick="setIndexMode('row')">Row slice</button>
+          <button class="mode-btn" id="mode-col" onclick="setIndexMode('col')">Col slice</button>
+        </div>
+      </div>
+      <div class="index-result">
+        <div class="lbl">Notation</div>
+        <div id="index-notation" style="font-size:1rem;font-weight:700;color:var(--navy);margin-bottom:6px;">Click a cell...</div>
+        <div class="slice-guide" id="slice-guide"></div>
+      </div>
+      <div style="background:var(--bg);border-radius:8px;padding:12px 14px;">
+        <div style="font-size:.82rem;font-weight:700;color:var(--text-s);text-transform:uppercase;margin-bottom:8px;">Slicing cheat sheet</div>
+        <div style="font-size:.85rem;line-height:1.8;color:var(--text);">
+          <code>T[i, j]</code> &mdash; single element<br>
+          <code>T[i, :]</code> &mdash; full row $i$<br>
+          <code>T[:, j]</code> &mdash; full column $j$<br>
+          <code>T[a:b, :]</code> &mdash; rows $a$ through $b-1$<br>
+          <code>T[..., k]</code> &mdash; channel $k$ (any rank)<br>
+          <code>T[:, :, 0]</code> &mdash; first channel of 3D tensor
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SECTION 6: Deep Learning Pipeline ===== -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-num">6</div>
+    <div class="section-title">Tensors in a Neural Network Layer</div>
+  </div>
+  <p style="font-size:.9rem;color:var(--text-s);margin-bottom:18px;">
+    Every layer in a neural network is a tensor transformation. Click a node to see the math behind each step.
+  </p>
+  <div class="pipeline" id="pipeline">
+    <div class="pipe-node" id="pn-x" onclick="setPipeDetail('x')">
+      <div class="node-label">Input $X$</div>
+      <div class="node-shape" id="pn-x-shape">(N, d_in)</div>
+    </div>
+    <div class="pipe-arrow">&#x2192;</div>
+    <div class="pipe-op" title="matrix multiply">@</div>
+    <div class="pipe-arrow">&#x2192;</div>
+    <div class="pipe-node" id="pn-w" onclick="setPipeDetail('w')">
+      <div class="node-label">Weights $W$</div>
+      <div class="node-shape">(d_in, d_out)</div>
+    </div>
+    <div class="pipe-arrow" style="visibility:hidden;">&#x2192;</div>
+    <div class="pipe-node" id="pn-b" onclick="setPipeDetail('b')">
+      <div class="node-label">Bias $b$</div>
+      <div class="node-shape">(d_out,)</div>
+    </div>
+    <div class="pipe-arrow">&#x2192;</div>
+    <div class="pipe-op" title="add bias">+</div>
+    <div class="pipe-arrow">&#x2192;</div>
+    <div class="pipe-node" id="pn-z" onclick="setPipeDetail('z')">
+      <div class="node-label">Pre-activation $Z$</div>
+      <div class="node-shape">(N, d_out)</div>
+    </div>
+    <div class="pipe-arrow">&#x2192;</div>
+    <div class="pipe-node" id="pn-a" onclick="setPipeDetail('a')" style="border-color:var(--teal);">
+      <div class="node-label" style="color:var(--teal);">Activation $A$</div>
+      <div class="node-shape">(N, d_out)</div>
+    </div>
+  </div>
+  <div class="pipe-detail" id="pipe-detail"></div>
+  <div style="background:var(--blue-lt);border-radius:8px;padding:14px 18px;margin-top:16px;font-size:.9rem;line-height:1.7;">
+    <strong style="color:var(--blue);">Shape rule for matrix multiply:</strong>
+    For $X \in \mathbb{R}^{N \times d_{\text{in}}}$ and $W \in \mathbb{R}^{d_{\text{in}} \times d_{\text{out}}}$:
+    $$Z = X W + b \in \mathbb{R}^{N \times d_{\text{out}}}$$
+    The <em>inner dimensions must match</em> ($d_{\text{in}}$), and the result takes the <em>outer dimensions</em> ($N \times d_{\text{out}}$). This is the core of every dense layer.
+  </div>
+</div>
+
+</main>
+<footer>SEAS 8525: Computer Vision and Generative AI - Week 2 - Generative Deep Learning (Foster, O'Reilly 2nd ed.)</footer>
+
+<script>
+// ====================== SECTION 1: Rank Ladder ======================
+(function buildLadder() {
+  // Matrix colors
+  const matEl = document.getElementById('ladder-matrix');
+  const cols = ['#0087A0','#00838F','#009688','#26A69A'];
+  const rows2 = ['#006064','#00838F','#00ACC1','#4DD0E1'];
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+    const d = document.createElement('div');
+    d.style.background = `hsl(${185 + r*8 + c*5}, 65%, ${35 + r*8}%)`;
+    matEl.appendChild(d);
+  }
+  // 3D stacked layers
+  const c3 = document.getElementById('ladder-3d');
+  const colors3 = ['#C62828','#2E7D32','#1565C0'];
+  const labels3 = ['R','G','B'];
+  colors3.forEach((col, i) => {
+    const d = document.createElement('div');
+    d.className = 'layer';
+    Object.assign(d.style, {
+      width:'44px', height:'44px',
+      left: (i*8)+'px', top: (i*6)+'px',
+      background: col, opacity:'0.82',
+      border: '1.5px solid rgba(0,0,0,.25)',
+      display:'flex', alignItems:'center', justifyContent:'center',
+      color:'#fff', fontSize:'.75rem', fontWeight:'700'
+    });
+    d.textContent = labels3[i];
+    c3.appendChild(d);
+  });
+  // 4D batch
+  const c4 = document.getElementById('ladder-4d');
+  const bColors = ['#7E57C2','#AB47BC','#EC407A'];
+  bColors.forEach((col, bi) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'batch-item';
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      const d = document.createElement('div');
+      d.style.background = col;
+      d.style.opacity = String(0.4 + (r+c)*0.08);
+      wrap.appendChild(d);
+    }
+    c4.appendChild(wrap);
+  });
+})();
+
+// ====================== SECTION 2: Rank Explorer ======================
+function setRankTab(rank) {
+  document.querySelectorAll('#rank-tab-0,#rank-tab-1,#rank-tab-2,#rank-tab-3,#rank-tab-4')
+    .forEach((el,i) => { el.classList.toggle('active', i===rank); });
+  document.querySelectorAll('.tab-row .tab-btn')
+    .forEach((b,i) => b.classList.toggle('active', i===rank));
+  if (rank === 1) drawVectorSVG();
+  if (rank === 2) drawMatrixSVG();
+  if (rank === 3) drawRank3Canvas();
+  if (rank === 4) drawRank4Canvas();
+}
+
+function drawVectorSVG() {
+  const svg = document.getElementById('vec-svg');
+  svg.innerHTML = '';
+  const vals = [0.82, 0.17, -0.63, 0.44, 0.91, -0.28];
+  const maxAbs = 1;
+  vals.forEach((v, i) => {
+    const y = 20 + i * 22;
+    const barW = Math.abs(v) * 70;
+    const col = v >= 0 ? '#0077B6' : '#C62828';
+    const rect = `<rect x="${v>=0?90:90-barW}" y="${y}" width="${barW}" height="14" rx="3" fill="${col}" opacity=".75"/>`;
+    const lbl = `<text x="84" y="${y+11}" text-anchor="end" font-size="11" fill="#546E7A">v[${i}]</text>`;
+    const val = `<text x="${v>=0 ? 90+barW+4 : 90-barW-4}" y="${y+11}" font-size="10" fill="${col}" text-anchor="${v>=0?'start':'end'}">${v.toFixed(2)}</text>`;
+    svg.innerHTML += rect + lbl + val;
+  });
+  svg.innerHTML += `<line x1="90" y1="12" x2="90" y2="152" stroke="#CFD8DC" stroke-width="1.5"/>`;
+}
+
+function drawMatrixSVG() {
+  const svg = document.getElementById('mat-svg');
+  svg.innerHTML = '';
+  const data = [[0.8,-0.3,0.5,0.1],[-0.2,0.9,0.4,-0.7],[0.6,0.2,-0.5,0.8],[0.1,-0.4,0.7,0.3]];
+  const ox=30, oy=20, cw=42, rh=30;
+  data.forEach((row, r) => {
+    row.forEach((v, c) => {
+      const x = ox + c*cw, y = oy + r*rh;
+      const intensity = Math.round(255 * (1 - (v+1)/2 * 0.6));
+      const fill = v >= 0 ? `rgb(0,${100+Math.round(v*80)},${150+Math.round(v*80)})` : `rgb(${150+Math.round(-v*80)},0,0)`;
+      svg.innerHTML += `<rect x="${x}" y="${y}" width="${cw-3}" height="${rh-3}" rx="4" fill="${fill}" opacity=".6"/>`;
+      svg.innerHTML += `<text x="${x+(cw-3)/2}" y="${y+(rh-3)/2+4}" text-anchor="middle" font-size="10" font-weight="600" fill="#fff">${v.toFixed(1)}</text>`;
+    });
+  });
+  // row/col labels
+  for (let r=0;r<4;r++) svg.innerHTML += `<text x="${ox-6}" y="${oy+r*rh+16}" text-anchor="end" font-size="10" fill="#546E7A">${r}</text>`;
+  for (let c=0;c<4;c++) svg.innerHTML += `<text x="${ox+c*cw+(cw-3)/2}" y="${oy-6}" text-anchor="middle" font-size="10" fill="#546E7A">${c}</text>`;
+  svg.innerHTML += `<text x="${ox+2*cw}" y="155" text-anchor="middle" font-size="10" fill="#546E7A">(4 x 4 weight matrix)</text>`;
+}
+
+function drawRank3Canvas() {
+  const canvas = document.getElementById('rank3-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 200, 160);
+  const W=50, H=50, depth=3, ox=30, oy=20, dx=14, dy=10;
+  const channels = [
+    {label:'R', fill:'rgba(198,40,40,0.7)', stroke:'#C62828'},
+    {label:'G', fill:'rgba(46,125,50,0.7)', stroke:'#2E7D32'},
+    {label:'B', fill:'rgba(21,101,192,0.7)', stroke:'#1565C0'},
+  ];
+  channels.forEach((ch, i) => {
+    const x = ox + i*dx, y = oy + i*dy;
+    ctx.fillStyle = ch.fill;
+    ctx.strokeStyle = ch.stroke;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.rect(x, y, W, H);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = ch.stroke;
+    ctx.font = 'bold 13px Segoe UI';
+    ctx.textAlign = 'center';
+    ctx.fillText(ch.label, x + W/2, y + H/2 + 5);
+  });
+  ctx.fillStyle = '#546E7A';
+  ctx.font = '10px Segoe UI';
+  ctx.textAlign = 'center';
+  ctx.fillText('H', ox - 10, oy + H/2);
+  ctx.fillText('W', ox + W/2, oy + H + 14);
+  ctx.fillText('C=3 channels', ox + W + 30, oy + H/2);
+}
+
+function drawRank4Canvas() {
+  const canvas = document.getElementById('rank4-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 220, 160);
+  const W=38, H=38, dx=8, dy=6;
+  const batchColors = [
+    ['rgba(198,40,40,0.6)','rgba(46,125,50,0.6)','rgba(21,101,192,0.6)'],
+    ['rgba(198,40,40,0.5)','rgba(46,125,50,0.5)','rgba(21,101,192,0.5)'],
+    ['rgba(198,40,40,0.4)','rgba(46,125,50,0.4)','rgba(21,101,192,0.4)'],
+  ];
+  const bx = [10, 80, 150];
+  batchColors.forEach((channels, bi) => {
+    ctx.font = 'bold 9px Segoe UI';
+    ctx.fillStyle = '#546E7A';
+    ctx.textAlign = 'center';
+    ctx.fillText(`n=${bi}`, bx[bi] + W/2 + dx, 145);
+    channels.forEach((col, ci) => {
+      const x = bx[bi] + ci*dx, y = 20 + ci*dy;
+      ctx.fillStyle = col;
+      ctx.strokeStyle = 'rgba(0,0,0,.3)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.rect(x, y, W, H); ctx.fill(); ctx.stroke();
+    });
+  });
+  ctx.fillStyle = '#546E7A';
+  ctx.font = '10px Segoe UI';
+  ctx.textAlign = 'center';
+  ctx.fillText('Batch of N=3 images (each H x W x C=3)', 110, 158);
+}
+
+// ====================== SECTION 3: Shape Calculator ======================
+const RANK_LABELS = {
+  1: ['n'],
+  2: ['rows', 'cols'],
+  3: ['H (height)', 'W (width)', 'C (channels)'],
+  4: ['N (batch)', 'H (height)', 'W (width)', 'C (channels)']
+};
+const RANK_DEFAULTS = {1:[128], 2:[32,28], 3:[32,28,3], 4:[32,28,28,3]};
+
+function updateCalc() {
+  const rank = parseInt(document.getElementById('calc-rank').value);
+  const labels = RANK_LABELS[rank];
+  const ids = ['d0','d1','d2','d3'];
+  ids.forEach((id, i) => {
+    const row = document.getElementById(id+'-row');
+    const inp = document.getElementById(id);
+    const vEl = document.getElementById(id+'-v');
+    const lbl = document.getElementById(id+'-lbl');
+    if (i < rank) {
+      row.classList.remove('dim-inactive');
+      lbl.textContent = labels[i];
+      vEl.textContent = inp.value;
+    } else {
+      row.classList.add('dim-inactive');
+    }
+  });
+  const dims = ids.slice(0, rank).map(id => parseInt(document.getElementById(id).value));
+  const total = dims.reduce((a,b) => a*b, 1);
+  const shape = '(' + dims.join(', ') + ')';
+  document.getElementById('calc-shape').textContent = shape;
+  document.getElementById('calc-elements').textContent = total.toLocaleString();
+  function memStr(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+    if (bytes < 1024*1024*1024) return (bytes/1024/1024).toFixed(2) + ' MB';
+    return (bytes/1024/1024/1024).toFixed(2) + ' GB';
+  }
+  document.getElementById('calc-mem-f32').textContent = memStr(total * 4);
+  document.getElementById('calc-mem-f16').textContent = memStr(total * 2);
+  document.getElementById('calc-mem-i8').textContent  = memStr(total * 1);
+  const maxBytes = 1024*1024*1024;
+  const pct = Math.min(100, (total * 4) / maxBytes * 100);
+  document.getElementById('mem-bar').style.width = pct + '%';
+}
+
+document.getElementById('calc-rank').addEventListener('change', function() {
+  const rank = parseInt(this.value);
+  const defs = RANK_DEFAULTS[rank];
+  ['d0','d1','d2','d3'].forEach((id, i) => {
+    if (i < rank) document.getElementById(id).value = defs[i];
+  });
+  updateCalc();
+});
+updateCalc();
+
+// ====================== SECTION 4: Gallery ======================
+function setGallery(type) {
+  document.querySelectorAll('.gallery-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.gal-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('gal-'+type).classList.add('active');
+  document.querySelector('.gal-btn.'+type).classList.add('active');
+  if (type === 'txt') buildTextVis();
+  if (type === 'aud') buildAudioVis();
+  if (type === 'vid') buildVideoVis();
+}
+
+function buildTextVis() {
+  const g = document.getElementById('tok-g');
+  g.innerHTML = '';
+  const tokens = ['The','cat','sat','on','mat'];
+  const dim = 6;
+  tokens.forEach((tok, ti) => {
+    const x = 10 + ti * 40;
+    g.innerHTML += `<rect x="${x}" y="10" width="34" height="18" rx="3" fill="#00695C" opacity=".15" stroke="#00695C" stroke-width="1"/>`;
+    g.innerHTML += `<text x="${x+17}" y="23" text-anchor="middle" font-size="9" font-weight="700" fill="#00695C">${tok}</text>`;
+    for (let d = 0; d < dim; d++) {
+      const v = 0.3 + Math.random() * 0.6;
+      const y = 36 + d * 18;
+      g.innerHTML += `<rect x="${x}" y="${y}" width="34" height="14" rx="2" fill="#00695C" opacity="${v.toFixed(2)}"/>`;
+      if (ti === 0) g.innerHTML += `<text x="${x-4}" y="${y+10}" text-anchor="end" font-size="8" fill="#546E7A">d${d}</text>`;
+    }
+  });
+  g.innerHTML += `<text x="110" y="152" text-anchor="middle" font-size="9" fill="#546E7A">shape: (5, 6) -- (seq_len, embed_dim)</text>`;
+}
+
+function buildAudioVis() {
+  const svg = document.getElementById('audio-svg');
+  svg.innerHTML = '';
+  const pts = [];
+  for (let i = 0; i <= 180; i++) {
+    const x = 10 + i;
+    const y = 70 + Math.sin(i * 0.18) * 30 * Math.exp(-Math.abs(i-90)/60) + (Math.random()-0.5)*8;
+    pts.push(`${x},${y}`);
+  }
+  svg.innerHTML = `
+    <line x1="10" y1="70" x2="192" y2="70" stroke="#CFD8DC" stroke-width="1"/>
+    <polyline points="${pts.join(' ')}" fill="none" stroke="#FF6F00" stroke-width="1.5" opacity=".8"/>
+    <text x="101" y="110" text-anchor="middle" font-size="9" fill="#546E7A">samples</text>
+    <text x="101" y="125" text-anchor="middle" font-size="9" fill="#546E7A">shape: (16000,) for 1 second at 16 kHz</text>
+    <text x="101" y="10" text-anchor="middle" font-size="10" font-weight="700" fill="#FF6F00">Waveform (1D Vector)</text>
+  `;
+}
+
+function buildVideoVis() {
+  const g = document.getElementById('vid-g');
+  g.innerHTML = '';
+  const purples = ['#7E57C2','#9575CD','#B39DDB','#CE93D8'];
+  for (let f = 3; f >= 0; f--) {
+    const x = 10 + f*22, y = 10 + f*14;
+    g.innerHTML += `<rect x="${x}" y="${y}" width="70" height="56" rx="4" fill="${purples[f]}" opacity="0.7" stroke="#6A1B9A" stroke-width="1.2"/>`;
+    g.innerHTML += `<text x="${x+35}" y="${y+32}" text-anchor="middle" font-size="10" fill="#fff" font-weight="600">f=${f}</text>`;
+  }
+  g.innerHTML += `<text x="105" y="145" text-anchor="middle" font-size="9" fill="#546E7A">shape: (F=4, H, W, C=3)</text>`;
+}
+
+// ====================== SECTION 5: Index & Slice ======================
+const MAT_ROWS = 4, MAT_COLS = 5;
+const MAT_DATA = Array.from({length:MAT_ROWS}, (_,r) => Array.from({length:MAT_COLS}, (_,c) => r*MAT_COLS+c));
+let indexMode = 'element';
+let selRow = -1, selCol = -1;
+
+function buildMatrix() {
+  const colLbls = document.getElementById('col-labels');
+  colLbls.innerHTML = '';
+  for (let c = 0; c < MAT_COLS; c++) {
+    const s = document.createElement('span'); s.textContent = 'j='+c;
+    colLbls.appendChild(s);
+  }
+  const rowsWrap = document.getElementById('matrix-rows');
+  rowsWrap.innerHTML = '';
+  for (let r = 0; r < MAT_ROWS; r++) {
+    const rowDiv = document.createElement('div'); rowDiv.className = 'matrix-row';
+    const lbl = document.createElement('div'); lbl.className = 'matrix-row-lbl'; lbl.textContent = 'i='+r;
+    rowDiv.appendChild(lbl);
+    for (let c = 0; c < MAT_COLS; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'matrix-cell';
+      cell.textContent = MAT_DATA[r][c];
+      cell.dataset.r = r; cell.dataset.c = c;
+      cell.addEventListener('click', () => onCellClick(r, c));
+      rowDiv.appendChild(cell);
+    }
+    rowsWrap.appendChild(rowDiv);
+  }
+}
+
+function onCellClick(r, c) {
+  selRow = r; selCol = c;
+  refreshMatrixHighlight();
+}
+
+function refreshMatrixHighlight() {
+  document.querySelectorAll('.matrix-cell').forEach(cell => {
+    cell.classList.remove('selected','row-hl','col-hl');
+    const cr = parseInt(cell.dataset.r), cc = parseInt(cell.dataset.c);
+    if (indexMode === 'element') {
+      if (cr === selRow && cc === selCol) cell.classList.add('selected');
+    } else if (indexMode === 'row') {
+      if (selRow >= 0 && cr === selRow) cell.classList.add('row-hl');
+    } else if (indexMode === 'col') {
+      if (selCol >= 0 && cc === selCol) cell.classList.add('col-hl');
+    }
+  });
+  const notEl = document.getElementById('index-notation');
+  const guideEl = document.getElementById('slice-guide');
+  if (selRow < 0 && selCol < 0) { notEl.textContent = 'Click a cell...'; guideEl.textContent = ''; return; }
+  if (indexMode === 'element' && selRow >= 0 && selCol >= 0) {
+    notEl.textContent = `T[${selRow}, ${selCol}] = ${MAT_DATA[selRow][selCol]}`;
+    guideEl.textContent = `Returns a scalar (rank-0 tensor). Row ${selRow}, column ${selCol}.`;
+  } else if (indexMode === 'row' && selRow >= 0) {
+    notEl.textContent = `T[${selRow}, :]`;
+    const vals = MAT_DATA[selRow].join(', ');
+    guideEl.innerHTML = `Returns a 1D vector of shape <code>(${MAT_COLS},)</code>.<br>Values: [${vals}]`;
+  } else if (indexMode === 'col' && selCol >= 0) {
+    notEl.textContent = `T[:, ${selCol}]`;
+    const vals = MAT_DATA.map(row => row[selCol]).join(', ');
+    guideEl.innerHTML = `Returns a 1D vector of shape <code>(${MAT_ROWS},)</code>.<br>Values: [${vals}]`;
+  }
+}
+
+function setIndexMode(mode) {
+  indexMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('mode-'+mode).classList.add('active');
+  refreshMatrixHighlight();
+}
+
+buildMatrix();
+
+// ====================== SECTION 6: Pipeline ======================
+const PIPE_DETAILS = {
+  x: {
+    title: 'Input Tensor $X$',
+    body: `Shape: <strong>(N, d_in)</strong> -- N samples, each a vector of dimension $d_{\\text{in}}$.<br>
+Example: a batch of 32 images flattened to 784 dims: <strong>(32, 784)</strong>.<br>
+In Keras: <code>model.add(Dense(128, input_shape=(784,)))</code> accepts this shape.`
+  },
+  w: {
+    title: 'Weight Matrix $W$',
+    body: `Shape: <strong>(d_in, d_out)</strong> -- one weight per (input feature, output neuron) pair.<br>
+Each column of $W$ is the weight vector for one output neuron.<br>
+Initialized randomly (e.g., He or Glorot initialization) then learned via backpropagation.`
+  },
+  b: {
+    title: 'Bias Vector $b$',
+    body: `Shape: <strong>(d_out,)</strong> -- one bias per output neuron, broadcast across all $N$ samples.<br>
+The bias shifts the activation independently of the input: without it, every hyperplane must pass through the origin.<br>
+Initialized to zero.`
+  },
+  z: {
+    title: 'Pre-activation $Z = XW + b$',
+    body: `Shape: <strong>(N, d_out)</strong> -- the raw linear combination before nonlinearity.<br>
+This is a weighted sum: $Z_{n,k} = \\sum_i X_{n,i} \\, W_{i,k} + b_k$.<br>
+Without an activation function, stacking more layers gives no extra power (still linear).`
+  },
+  a: {
+    title: 'Activation $A = \\sigma(Z)$',
+    body: `Shape: <strong>(N, d_out)</strong> -- same shape as $Z$, applied element-wise.<br>
+Nonlinearity (ReLU, sigmoid, tanh...) lets the network learn complex, non-linear decision boundaries.<br>
+ReLU: $A_{n,k} = \\max(0, Z_{n,k})$ -- simple, avoids vanishing gradient.`
+  }
+};
+
+let litNode = null;
+function setPipeDetail(key) {
+  document.querySelectorAll('.pipe-node').forEach(n => n.classList.remove('lit'));
+  document.getElementById('pn-'+key).classList.add('lit');
+  const d = PIPE_DETAILS[key];
+  const box = document.getElementById('pipe-detail');
+  box.innerHTML = `<strong>${d.title}</strong><br><br>${d.body}`;
+  box.classList.add('show');
+  setTimeout(() => {
+    if (typeof renderMathInElement === 'function') {
+      renderMathInElement(box, {delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});
+    }
+  }, 0);
+}
+</script>
+</body>
+</html>
